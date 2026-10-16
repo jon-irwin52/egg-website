@@ -5,6 +5,10 @@ export const metadata: Metadata = {
   title: "Blog | EM Growth Group",
   description:
     "Insights on revenue growth, digital marketing, AI automation, and revenue operations from EM Growth Group.",
+  // Lets browsers and feed readers (and LinkedIn) discover the blog feed.
+  alternates: {
+    types: { "application/rss+xml": "https://www.emgrowthgroup.com/blog/rss.xml" },
+  },
   icons: {
     icon: [{ url: "/favicon.png" }],
     shortcut: [{ url: "/favicon.png" }],

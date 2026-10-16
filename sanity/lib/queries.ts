@@ -24,6 +24,17 @@ export const sitemapPostsQuery = groq`
   }
 `;
 
+export const feedPostsQuery = groq`
+  *[_type == "post" && defined(slug.current) && noIndex != true] | order(coalesce(publishedAt, _createdAt) desc)[0...30] {
+    "slug": slug.current,
+    title,
+    excerpt,
+    publishedAt,
+    _createdAt,
+    "authorName": author->name
+  }
+`;
+
 export const postBySlugQuery = groq`
   *[_type == "post" && slug.current == $slug][0]{
     title,
@@ -31,6 +42,8 @@ export const postBySlugQuery = groq`
     mainImage,
     body,
     publishedAt,
+    _createdAt,
+    _updatedAt,
     metaTitle,
     metaDescription,
     noIndex,

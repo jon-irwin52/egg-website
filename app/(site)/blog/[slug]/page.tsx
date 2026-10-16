@@ -16,6 +16,8 @@ interface PostDetail {
   mainImage?: SanityImage;
   body?: PortableTextBlock[];
   publishedAt?: string;
+  _createdAt?: string;
+  _updatedAt?: string;
   metaTitle?: string;
   metaDescription?: string;
   noIndex?: boolean;
@@ -37,10 +39,49 @@ export async function generateMetadata({
   const { slug } = await params;
   const post = await client.fetch<PostDetail | null>(postBySlugQuery, { slug });
   if (!post) return {};
+
+  // Each article sets its own share tags. LinkedIn (and other networks)
+  // build the link preview from the og: tags.
+  const SITE_URL = "https://www.emgrowthgroup.com";
+  const SITE_NAME = "EM Growth Group";
+  const title = post.metaTitle || post.title;
+  const description =
+    post.metaDescription || post.excerpt || `Insights from ${SITE_NAME}.`;
+  const url = `${SITE_URL}/blog/${encodeURIComponent(slug)}`;
+  // 1200x630 is the size LinkedIn, Facebook and X all show full width.
+  const image = post.mainImage
+    ? {
+        url: urlForImage(post.mainImage).width(1200).height(630).fit("crop").url(),
+        width: 1200,
+        height: 630,
+        alt: (post.mainImage as { alt?: string }).alt || post.title,
+      }
+    : undefined;
+
   return {
-    title: post.metaTitle || post.title,
-    description: post.metaDescription || post.excerpt,
+    title,
+    description,
     robots: post.noIndex ? { index: false, follow: false } : undefined,
+    alternates: {
+      canonical: url,
+      types: { "application/rss+xml": `${SITE_URL}/blog/rss.xml` },
+    },
+    openGraph: {
+      type: "article",
+      url,
+      siteName: SITE_NAME,
+      title,
+      description,
+      ...(image ? { images: [image] } : {}),
+      publishedTime: post.publishedAt || post._createdAt,
+      modifiedTime: post._updatedAt,
+    },
+    twitter: {
+      card: image ? "summary_large_image" : "summary",
+      title,
+      description,
+      ...(image ? { images: [image.url] } : {}),
+    },
   };
 }
 
