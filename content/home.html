@@ -770,14 +770,14 @@
         <!-- ============================================================
              Booking link: https://cal.com/emgrowth/discovery (set via data-calendly
              attribute below, and on the floating "fabCall" CTA further down).
-             Form data is captured on submit (Netlify forms by default; for other
-             hosts set the action to your Formspree endpoint), then the visitor is
-             sent straight to cal.com with their name, email, and answers pre-filled.
+             On submit the answers are emailed through Web3Forms (set
+             NEXT_PUBLIC_WEB3FORMS_KEY in Vercel), then the visitor goes to cal.com with
+             the answers pre-filled. If the email cannot be sent, the visitor is told so
+             and offered the calendar or a pre-written email instead.
         ============================================================ -->
         <form class="egg-form reveal d1" id="diagForm" name="diagnostic" method="POST"
-              data-netlify="true" netlify-honeypot="company-website"
+              data-form-key="__WEB3FORMS_KEY__"
               data-calendly="https://cal.com/emgrowth/discovery">
-          <input type="hidden" name="form-name" value="diagnostic">
           <p class="hp"><label>Do not fill this out: <input name="company-website" tabindex="-1" autocomplete="off"></label></p>
 
           <div class="field">
@@ -965,21 +965,37 @@
 
       if (btn) { btn.disabled = true; btn.innerHTML = 'Opening your calendar…'; }
 
-      // Post the answers so they are captured even if the visitor never books.
-      fetch(form.getAttribute('action') || '/', {
+      // Email the answers first, so the lead is kept even if the visitor never books.
+      if (data.get('company-website')) return; // spam trap
+      var key = (form.getAttribute('data-form-key') || '').trim();
+      var fields = { access_key: key, subject: 'Website: ' + name, name: name, email: email };
+      ['company','revenue_stage','primary_need','message'].forEach(function(k){
+        fields[k] = (data.get(k) || '').toString().trim();
+      });
+
+      function notSent(){
+        var body = ['company','revenue_stage','primary_need','message'].filter(function(k){ return fields[k]; })
+          .map(function(k){ return k.replace(/_/g,' ') + ': ' + fields[k]; }).join('\n');
+        var box = document.createElement('div');
+        box.setAttribute('role','status'); box.tabIndex = -1;
+        box.style.cssText = 'text-align:center;padding:24px 6px;color:var(--body)';
+        box.innerHTML = '<h3 style="font-weight:900;font-size:23px;color:var(--ink);margin-bottom:10px">One more step to reach us.</h3>' +
+          '<p style="margin-bottom:20px">Your answers have not been sent yet. Pick a time and they will come with you, or send them by email.</p>' +
+          '<a class="btn" id="egg-cal">Pick a time <span class="ar">&rarr;</span></a>' +
+          '<p style="margin-top:18px"><a id="egg-mail" style="color:var(--teal);font-weight:800">Email my answers instead</a></p>';
+        box.querySelector('#egg-cal').href = target;
+        box.querySelector('#egg-mail').href = 'mailto:hello@emgrowthgroup.com?subject=' + encodeURIComponent('Website: ' + name) + '&body=' + encodeURIComponent(body);
+        form.replaceChildren(box); box.focus();
+      }
+
+      if (!key) { notSent(); return; }
+      fetch('https://api.web3forms.com/submit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams(data).toString()
-      }).catch(function(){ /* non-blocking: never trap the visitor */ })
-        .finally(function(){
-          if (target) { window.location.href = target; }
-          else {
-            // Calendly link not configured yet: confirm receipt instead of dead-ending.
-            form.innerHTML = '<div style="text-align:center;padding:30px 10px">' +
-              '<h3 style="font-weight:900;font-size:23px;color:var(--ink);margin-bottom:10px">Got it, thank you.</h3>' +
-              '<p style="font-size:15.5px">We will reply personally within one business day to set up your free 20-minute call.</p></div>';
-          }
-        });
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(fields)
+      }).then(function(r){ return r.json(); })
+        .then(function(r){ if (r.success) window.location.href = target; else notSent(); })
+        .catch(notSent);
     });
   })();
 

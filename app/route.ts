@@ -8,7 +8,9 @@ export async function GET() {
     path.join(process.cwd(), "content", "home.html"),
     "utf8"
   );
-  return new Response(html, {
+  // Web3Forms access keys are public by design; the page needs it to send the contact form.
+  const key = (process.env.NEXT_PUBLIC_WEB3FORMS_KEY ?? "").replace(/[^\w-]/g, "");
+  return new Response(html.replace("__WEB3FORMS_KEY__", key), {
     headers: { "content-type": "text/html; charset=utf-8" },
   });
 }
